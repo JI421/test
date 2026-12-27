@@ -1,6 +1,6 @@
 const MODEL_PATH = "best.onnx";
 const MODEL_SIZE = 640;
-const CONF_THRESHOLD = 0.8; // 可依實測調整信心度（若還是誤測可調高到 0.80）
+const CONF_THRESHOLD = 1.0; // 可依實測調整信心度（若還是誤測可調高到 0.80）
 const TRIGGER_FRAMES = 5;    // 必須「連續 5 幀」都偵測到手勢才觸發
 const COOLDOWN_MS = 3000;    // 錄完/存完後冷卻 3 秒
 
