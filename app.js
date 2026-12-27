@@ -120,7 +120,11 @@ async function detectStartGesture() {
 
   ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-  if (bestBox && bestBox.score >= CONF_THRESHOLD) {
+  const wRatio = bestBox ? bestBox.w / MODEL_SIZE : 0;
+  const hRatio = bestBox ? bestBox.h / MODEL_SIZE : 0;
+  const isValidSize = wRatio >= 0.12 && wRatio <= 0.75 && hRatio >= 0.12 && hRatio <= 0.75;
+
+  if (bestBox && bestBox.score >= CONF_THRESHOLD && isValidSize) {
     // 畫出偵測框
     const scaleX = overlay.width / MODEL_SIZE;
     const scaleY = overlay.height / MODEL_SIZE;
