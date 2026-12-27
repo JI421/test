@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>手勢控制 GIF 錄影系統</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- 引入 ONNX Runtime Web 與 gif.js -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>手勢控制 GIF 錄影機</h1>
+    <div class="gesture-hint">請比出 🖐️（手心朝向鏡頭）</div>
+    <p id="status">正在載入 YOLO 模型...</p>
+
+    <div class="camera-box">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="countdown"></div>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" disabled>啟動攝影機</button>
+      <button id="switchCamBtn" style="display:none;">切換鏡頭</button>
+    </div>
+
+    <div id="resultBox" style="display:none;">
+      <h3>🎉 錄影完成！</h3>
+      <img id="gifPreview" alt="GIF 預覽" />
+      <br />
+      <a id="downloadLink" download="gesture.gif">
+        <button class="download-btn">💾 下載 GIF</button>
+      </a>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
