@@ -1,6 +1,11 @@
 const MODEL_PATH = "best.onnx";
 const MODEL_SIZE = 640;
-const CONF_THRESHOLD = 0.25; // 可依實測調整信心度
+const CONF_THRESHOLD = 0.75; // 可依實測調整信心度（若還是誤測可調高到 0.80）
+const TRIGGER_FRAMES = 5;    // 必須「連續 5 幀」都偵測到手勢才觸發
+const COOLDOWN_MS = 3000;    // 錄完/存完後冷卻 3 秒
+
+let hitFrames = 0;           // 目前連續偵測到的幀數
+let lastFinishTime = 0;      // 上次完成的時間
 
 const video = document.getElementById("video");
 const overlay = document.getElementById("overlay");
@@ -78,8 +83,8 @@ function preprocess() {
   const area = MODEL_SIZE * MODEL_SIZE;
 
   for (let i = 0; i < area; i++) {
-    float32Data[i] = imageData[i * 4] / 255.0;             // R
-    float32Data[area + i] = imageData[i * 4 + 1] / 255.0;  // G
+    float32Data[i] = imageData[i * 4] / 255.0;               // R
+    float32Data[area + i] = imageData[i * 4 + 1] / 255.0;    // G
     float32Data[2 * area + i] = imageData[i * 4 + 2] / 255.0; // B
   }
   return new ort.Tensor("float32", float32Data, [1, 3, MODEL_SIZE, MODEL_SIZE]);
@@ -100,7 +105,6 @@ async function detectStartGesture() {
   let bestBox = null;
 
   for (let i = 0; i < numAnchors; i++) {
-    // 找出所有類別中最高信心度（假設你的模型只訓練 start 或主要偵測類別）
     for (let c = 4; c < numRows; c++) {
       const score = data[c * numAnchors + i];
       if (score > bestScore) {
@@ -156,12 +160,33 @@ async function loop(now) {
   if (!isRunning) return;
 
   if (appState === "IDLE") {
-    const detected = await detectStartGesture();
-    if (detected) {
-      appState = "COUNTDOWN";
-      countdownEnd = now + 2000; // 倒數 2 秒
-      statusEl.textContent = "偵測到 start 手勢！準備倒數...";
-      resultBox.style.display = "none";
+    // 檢查是否在冷卻時間內
+    const elapsed = Date.now() - lastFinishTime;
+    if (lastFinishTime > 0 && elapsed < COOLDOWN_MS) {
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      hitFrames = 0;
+      const remainCooldown = Math.ceil((COOLDOWN_MS - elapsed) / 1000);
+      statusEl.textContent = `✅ 完成！冷卻中 (${remainCooldown}s)... 可先下載 GIF`;
+    } else {
+      const detected = await detectStartGesture();
+      if (detected) {
+        hitFrames++;
+        statusEl.textContent = `偵測到手勢... (${hitFrames}/${TRIGGER_FRAMES})`;
+        if (hitFrames >= TRIGGER_FRAMES) {
+          hitFrames = 0;
+          appState = "COUNTDOWN";
+          countdownEnd = now + 2000; // 倒數 2 秒
+          statusEl.textContent = "偵測到 start 手勢！準備倒數...";
+          resultBox.style.display = "none";
+        }
+      } else {
+        hitFrames = 0; // 中間沒偵測到就歸零，防止誤觸
+        if (lastFinishTime > 0) {
+          statusEl.textContent = "等待手勢中，可再次比出 start 手勢重拍";
+        } else {
+          statusEl.textContent = "等待手勢中，請比出 start 手勢";
+        }
+      }
     }
   } else if (appState === "COUNTDOWN") {
     ctx.clearRect(0, 0, overlay.width, overlay.height);
@@ -191,18 +216,23 @@ async function loop(now) {
       }
     } else {
       countdownEl.textContent = "";
-      appState = "GENERATING";
-      statusEl.textContent = "⏳ 正在合成 GIF，請稍候...";
+      appState = "GENERATING"; // 🔒 鎖定：合成 GIF 期間停止偵測
+      hitFrames = 0;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      statusEl.textContent = "⏳ 正在合成 GIF，暫停手勢偵測...";
       gif.on("finished", (blob) => {
         const url = URL.createObjectURL(blob);
         gifPreview.src = url;
         downloadLink.href = url;
         resultBox.style.display = "block";
-        statusEl.textContent = "✅ 完成！可下載或再次比出 start 手勢重拍";
+        lastFinishTime = Date.now(); // 🔓 開始計算 3 秒冷卻
         appState = "IDLE";
       });
       gif.render();
     }
+  } else if (appState === "GENERATING") {
+    // 合成與儲存期間什麼都不做，確保完全不跑模型
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
   }
 
   requestAnimationFrame(loop);
